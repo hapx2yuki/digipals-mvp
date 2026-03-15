@@ -30,8 +30,10 @@ export function DataPagination({ page, totalPages, total, perPage, onPageChange 
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious
+              text="前へ"
               onClick={() => page > 1 && onPageChange(page - 1)}
               className={page <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+              aria-label="前のページへ"
             />
           </PaginationItem>
           {Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -56,8 +58,10 @@ export function DataPagination({ page, totalPages, total, perPage, onPageChange 
             ))}
           <PaginationItem>
             <PaginationNext
+              text="次へ"
               onClick={() => page < totalPages && onPageChange(page + 1)}
               className={page >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+              aria-label="次のページへ"
             />
           </PaginationItem>
         </PaginationContent>
