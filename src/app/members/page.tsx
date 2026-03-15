@@ -3,7 +3,10 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { ListToolbar } from "@/components/shared/list-toolbar";
@@ -71,38 +74,92 @@ export default function MemberListPage() {
       />
 
       {loading ? (
-        <div className="mt-4 space-y-2">{Array.from({length:10}).map((_,i)=>(<div key={i} className="flex items-center gap-4 p-3"><Skeleton className="h-8 w-8 rounded-full" /><Skeleton className="h-4 w-24" /><Skeleton className="h-4 w-16 hidden md:block" /><Skeleton className="h-4 w-12" /></div>))}</div>
+        <div className="mt-4 space-y-2">{Array.from({ length: 10 }).map((_, i) => (<div key={i} className="flex items-center gap-4 p-3"><Skeleton className="h-8 w-8 rounded-full" /><Skeleton className="h-4 w-24" /><Skeleton className="h-4 w-16 hidden md:block" /><Skeleton className="h-4 w-12" /></div>))}</div>
       ) : !data || data.data.length === 0 ? (
         <EmptyState title="メンバーがいません" description="メンバーを追加しましょう" />
       ) : (
         <>
-          <div className="overflow-x-auto mt-4">
+          {/* Desktop: Table */}
+          <div className="overflow-x-auto mt-4 hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>名前</TableHead>
-                  <TableHead className="hidden md:table-cell">所属グループ数</TableHead>
-                  <TableHead className="hidden md:table-cell">参加イベント数</TableHead>
+                  <TableHead>所属グループ</TableHead>
+                  <TableHead>参加イベント数</TableHead>
                   <TableHead>参加率</TableHead>
-                  <TableHead className="hidden md:table-cell">最終参加</TableHead>
+                  <TableHead>最終参加</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.data.map((member) => (
-                  <TableRow key={member.id} className="cursor-pointer" onClick={() => router.push(`/members/${member.id}`)}>
-                    <TableCell className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8"><AvatarFallback>{member.name.charAt(0)}</AvatarFallback></Avatar>
-                      <span className="font-medium">{member.name}</span>
+                  <TableRow key={member.id} className="cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => router.push(`/members/${member.id}`)}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-8 w-8">
+                          <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <span className="font-medium">{member.name}</span>
+                      </div>
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">{member.group_ids.length}</TableCell>
-                    <TableCell className="hidden md:table-cell">{member.event_count}</TableCell>
-                    <TableCell>{formatPercent(member.attendance_rate)}</TableCell>
-                    <TableCell className="hidden md:table-cell">{member.last_attended_at ? formatDate(member.last_attended_at) : "なし"}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        {member.group_names.slice(0, 2).map((g) => (
+                          <Badge key={g} variant="outline" className="text-[10px] px-1.5 py-0 h-5 font-normal">
+                            {g}
+                          </Badge>
+                        ))}
+                        {member.group_names.length > 2 && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 font-normal">
+                            +{member.group_names.length - 2}
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>{member.event_count}回</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Progress value={member.attendance_rate * 100} className="h-1.5 w-16" />
+                        <span className="text-sm">{formatPercent(member.attendance_rate)}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>{member.last_attended_at ? formatDate(member.last_attended_at) : <span className="text-muted-foreground">なし</span>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
+
+          {/* Mobile: Cards */}
+          <div className="mt-4 space-y-3 md:hidden">
+            {data.data.map((member) => (
+              <Card key={member.id} className="cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => router.push(`/members/${member.id}`)}>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <p className="font-medium text-sm">{member.name}</p>
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{member.event_count}回参加</span>
+                        <span>{formatPercent(member.attendance_rate)}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {member.group_names.map((g) => (
+                          <Badge key={g} variant="outline" className="text-[9px] px-1 py-0 h-4 font-normal">
+                            {g}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                    <Progress value={member.attendance_rate * 100} className="h-1.5 w-10" />
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
           <DataPagination page={data.meta.page} totalPages={data.meta.total_pages} total={data.meta.total} perPage={data.meta.per_page} onPageChange={setPage} />
         </>
       )}

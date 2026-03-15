@@ -2,7 +2,10 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { MapPin, Star } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { ListToolbar } from "@/components/shared/list-toolbar";
@@ -22,6 +25,30 @@ const CATEGORY_OPTIONS = [
   { label: "カフェ", value: "カフェ" },
   { label: "その他", value: "その他" },
 ];
+
+function StarRating({ rating }: { rating: number }) {
+  const full = Math.floor(rating);
+  const hasHalf = rating % 1 >= 0.5;
+  return (
+    <div className="flex items-center gap-1">
+      <div className="flex">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Star
+            key={i}
+            className={`h-3.5 w-3.5 ${
+              i < full
+                ? "fill-amber-400 text-amber-400"
+                : i === full && hasHalf
+                ? "fill-amber-200 text-amber-400"
+                : "text-muted-foreground/30"
+            }`}
+          />
+        ))}
+      </div>
+      <span className="text-xs text-muted-foreground ml-0.5">{rating.toFixed(1)}</span>
+    </div>
+  );
+}
 
 export default function VenueListPage() {
   const router = useRouter();
@@ -85,37 +112,71 @@ export default function VenueListPage() {
       />
 
       {loading ? (
-        <div className="mt-4 space-y-2">{Array.from({length:10}).map((_,i)=>(<div key={i} className="flex items-center gap-4 p-3"><Skeleton className="h-4 w-32" /><Skeleton className="h-6 w-16" /><Skeleton className="h-4 w-16 hidden md:block" /><Skeleton className="h-4 w-20 hidden md:block" /><Skeleton className="h-4 w-12" /></div>))}</div>
+        <div className="mt-4 space-y-2">{Array.from({ length: 10 }).map((_, i) => (<div key={i} className="flex items-center gap-4 p-3"><Skeleton className="h-4 w-32" /><Skeleton className="h-6 w-16" /><Skeleton className="h-4 w-16 hidden md:block" /><Skeleton className="h-4 w-20 hidden md:block" /><Skeleton className="h-4 w-12" /></div>))}</div>
       ) : !data || data.data.length === 0 ? (
         <EmptyState title="レストランがありません" description="レストランを追加しましょう" />
       ) : (
         <>
-          <div className="overflow-x-auto mt-4">
+          {/* Desktop: Table */}
+          <div className="overflow-x-auto mt-4 hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>店名</TableHead>
                   <TableHead>カテゴリ</TableHead>
-                  <TableHead className="hidden md:table-cell">エリア</TableHead>
-                  <TableHead className="hidden md:table-cell">価格帯</TableHead>
+                  <TableHead>エリア</TableHead>
+                  <TableHead>価格帯</TableHead>
                   <TableHead>利用回数</TableHead>
-                  <TableHead className="hidden md:table-cell">評価</TableHead>
+                  <TableHead>評価</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.data.map((venue) => (
-                  <TableRow key={venue.id} className="cursor-pointer" onClick={() => router.push(`/venues/${venue.id}`)}>
+                  <TableRow key={venue.id} className="cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => router.push(`/venues/${venue.id}`)}>
                     <TableCell className="font-medium">{venue.name}</TableCell>
                     <TableCell><StatusBadge status={venue.category} /></TableCell>
-                    <TableCell className="hidden md:table-cell">{venue.area}</TableCell>
-                    <TableCell className="hidden md:table-cell">{venue.price_range}</TableCell>
-                    <TableCell>{venue.usage_count}回</TableCell>
-                    <TableCell className="hidden md:table-cell">{"★".repeat(Math.round(venue.rating))} {venue.rating}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-sm">
+                        <MapPin className="h-3 w-3 text-muted-foreground" />
+                        {venue.area}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm">{venue.price_range}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className="text-xs">{venue.usage_count}回</Badge>
+                    </TableCell>
+                    <TableCell><StarRating rating={venue.rating} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
+
+          {/* Mobile: Cards */}
+          <div className="mt-4 space-y-3 md:hidden">
+            {data.data.map((venue) => (
+              <Card key={venue.id} className="cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => router.push(`/venues/${venue.id}`)}>
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="space-y-0.5">
+                      <p className="font-medium text-sm">{venue.name}</p>
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <MapPin className="h-3 w-3" />
+                        <span>{venue.area}</span>
+                        <span>{venue.price_range}</span>
+                      </div>
+                    </div>
+                    <StatusBadge status={venue.category} />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <StarRating rating={venue.rating} />
+                    <Badge variant="secondary" className="text-[10px] h-4 px-1.5">{venue.usage_count}回利用</Badge>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
           <DataPagination page={data.meta.page} totalPages={data.meta.total_pages} total={data.meta.total} perPage={data.meta.per_page} onPageChange={setPage} />
         </>
       )}

@@ -2,10 +2,14 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { Plus, MoreHorizontal, Eye, Trash2 } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { ListToolbar } from "@/components/shared/list-toolbar";
@@ -14,7 +18,7 @@ import { ErrorState } from "@/components/shared/error-state";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { useDebounce } from "@/hooks/use-debounce";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatCurrency } from "@/lib/format";
 import { toast } from "sonner";
 import type { Event, ApiListResponse } from "@/lib/types";
 
@@ -67,7 +71,8 @@ export default function EventListPage() {
   useEffect(() => { fetchData(); }, [fetchData]);
   useEffect(() => { setPage(1); }, [debouncedSearch, statusFilter]);
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
     await fetch(`/api/events/${id}`, { method: "DELETE" });
     toast.success("イベントを削除しました");
     fetchData();
@@ -75,14 +80,37 @@ export default function EventListPage() {
 
   if (error) return <ErrorState onRetry={fetchData} />;
 
+  // Count by status for summary badges
+  const statusCounts = data?.data.reduce((acc, e) => {
+    acc[e.status] = (acc[e.status] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
   return (
     <>
       <PageHeader
         title="イベント一覧"
         description="イベントの管理と検索ができます"
         breadcrumbs={[{ label: "ダッシュボード", href: "/" }, { label: "イベント一覧" }]}
-        actions={<Button onClick={() => router.push("/events/new")}><Plus className="mr-2 h-4 w-4" aria-hidden="true" />新規作成</Button>}
+        actions={
+          <Button onClick={() => router.push("/events/new")}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+            新規作成
+          </Button>
+        }
       />
+
+      {/* Status summary badges */}
+      {statusCounts && (
+        <div className="flex flex-wrap gap-2 mb-4">
+          {Object.entries(statusCounts).map(([status, count]) => (
+            <Badge key={status} variant="outline" className="text-xs gap-1">
+              <StatusBadge status={status} />
+              <span className="ml-1 font-normal">{count}件</span>
+            </Badge>
+          ))}
+        </div>
+      )}
 
       <ListToolbar
         searchPlaceholder="イベント名で検索..."
@@ -108,34 +136,62 @@ export default function EventListPage() {
         />
       ) : (
         <>
-          <div className="overflow-x-auto mt-4">
+          {/* Desktop: Table layout */}
+          <div className="overflow-x-auto mt-4 hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>イベント名</TableHead>
                   <TableHead>グループ</TableHead>
                   <TableHead>日時</TableHead>
-                  <TableHead className="hidden md:table-cell">場所</TableHead>
-                  <TableHead className="hidden md:table-cell">参加者</TableHead>
+                  <TableHead>場所</TableHead>
+                  <TableHead>参加者</TableHead>
+                  <TableHead>予算/人</TableHead>
                   <TableHead>ステータス</TableHead>
-                  <TableHead>操作</TableHead>
+                  <TableHead className="w-10">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.data.map((event) => (
-                  <TableRow key={event.id} className="cursor-pointer" onClick={() => router.push(`/events/${event.id}`)}>
+                  <TableRow
+                    key={event.id}
+                    className="cursor-pointer hover:bg-muted/50 transition-colors"
+                    onClick={() => router.push(`/events/${event.id}`)}
+                  >
                     <TableCell className="font-medium">{event.name}</TableCell>
-                    <TableCell>{event.group_name}</TableCell>
-                    <TableCell>{formatDateTime(event.scheduled_at)}</TableCell>
-                    <TableCell className="hidden md:table-cell">{event.venue_name || "未定"}</TableCell>
-                    <TableCell className="hidden md:table-cell">{event.participant_count}名</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-5 w-5">
+                          <AvatarFallback className="text-[9px]">{event.group_name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm">{event.group_name}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm">{formatDateTime(event.scheduled_at)}</TableCell>
+                    <TableCell className="text-sm">{event.venue_name || <span className="text-muted-foreground">未定</span>}</TableCell>
+                    <TableCell>
+                      <Badge variant="secondary" className="text-xs">{event.participant_count}名</Badge>
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {event.budget_per_person ? formatCurrency(event.budget_per_person) : <span className="text-muted-foreground">-</span>}
+                    </TableCell>
                     <TableCell><StatusBadge status={event.status} /></TableCell>
                     <TableCell>
                       <DropdownMenu>
-                        <DropdownMenuTrigger className="inline-flex items-center justify-center rounded-md text-sm font-medium h-8 px-3 hover:bg-accent hover:text-accent-foreground" onClick={(e) => e.stopPropagation()}>操作</DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/events/${event.id}`); }}>詳細</DropdownMenuItem>
-                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleDelete(event.id); }}>キャンセル</DropdownMenuItem>
+                        <DropdownMenuTrigger
+                          render={<Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()} />}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); router.push(`/events/${event.id}`); }}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            詳細
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={(e) => handleDelete(event.id, e)} className="text-destructive">
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            キャンセル
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -144,6 +200,40 @@ export default function EventListPage() {
               </TableBody>
             </Table>
           </div>
+
+          {/* Mobile: Card layout */}
+          <div className="mt-4 space-y-3 md:hidden">
+            {data.data.map((event) => (
+              <Card
+                key={event.id}
+                className="cursor-pointer hover:bg-muted/30 transition-colors"
+                onClick={() => router.push(`/events/${event.id}`)}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1.5 flex-1 min-w-0">
+                      <p className="font-medium text-sm leading-tight">{event.name}</p>
+                      <div className="flex items-center gap-2">
+                        <Avatar className="h-4 w-4">
+                          <AvatarFallback className="text-[8px]">{event.group_name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <span className="text-xs text-muted-foreground">{event.group_name}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{formatDateTime(event.scheduled_at)}</p>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary" className="text-[10px] h-4 px-1.5">{event.participant_count}名</Badge>
+                        {event.budget_per_person && (
+                          <span className="text-[10px] text-muted-foreground">{formatCurrency(event.budget_per_person)}/人</span>
+                        )}
+                      </div>
+                    </div>
+                    <StatusBadge status={event.status} />
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
           <DataPagination page={data.meta.page} totalPages={data.meta.total_pages} total={data.meta.total} perPage={data.meta.per_page} onPageChange={setPage} />
         </>
       )}

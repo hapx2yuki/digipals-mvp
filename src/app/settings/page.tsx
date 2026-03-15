@@ -4,12 +4,14 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Save, Globe, Bell, Key } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/page-header";
 import { ErrorState } from "@/components/shared/error-state";
@@ -52,7 +54,6 @@ export default function SettingsPage() {
 
   const onSubmit = async () => {
     setSaving(true);
-    // Simulate save
     await new Promise((resolve) => setTimeout(resolve, 500));
     setSaving(false);
     toast.success("設定を保存しました");
@@ -71,7 +72,13 @@ export default function SettingsPage() {
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 max-w-2xl">
         <Card>
-          <CardHeader><CardTitle className="text-base">一般設定</CardTitle></CardHeader>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-base">一般設定</CardTitle>
+            </div>
+            <CardDescription>基本的なアプリケーション設定</CardDescription>
+          </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="service_name">サービス名</Label>
@@ -91,11 +98,22 @@ export default function SettingsPage() {
                 </SelectContent>
               </Select>
             </div>
+          </CardContent>
+        </Card>
 
-            <div className="flex items-center justify-between">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-base">通知設定</CardTitle>
+            </div>
+            <CardDescription>通知に関する設定</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between rounded-lg border p-4">
               <div className="space-y-0.5">
-                <Label>通知</Label>
-                <p className="text-sm text-muted-foreground">イベント通知を受け取る</p>
+                <Label>イベント通知</Label>
+                <p className="text-sm text-muted-foreground">イベントの更新通知を受け取る</p>
               </div>
               <Switch
                 checked={notifications}
@@ -106,21 +124,34 @@ export default function SettingsPage() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">API連携</CardTitle></CardHeader>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Key className="h-4 w-4 text-muted-foreground" />
+              <CardTitle className="text-base">API連携</CardTitle>
+            </div>
+            <CardDescription>外部サービスとの連携設定</CardDescription>
+          </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="line_bot_token">LINE Bot Token</Label>
               <Input id="line_bot_token" type="password" placeholder="トークンを入力..." {...register("line_bot_token")} />
+              <p className="text-xs text-muted-foreground">LINE Messaging APIのチャネルアクセストークン</p>
             </div>
+            <Separator />
             <div className="space-y-2">
               <Label htmlFor="tabelog_api_key">食べログ API Key</Label>
               <Input id="tabelog_api_key" type="password" placeholder="APIキーを入力..." {...register("tabelog_api_key")} />
+              <p className="text-xs text-muted-foreground">食べログAPIの認証キー</p>
             </div>
           </CardContent>
         </Card>
 
-        <Button type="submit" disabled={saving}>
-          {saving && <span className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />}
+        <Button type="submit" disabled={saving} className="gap-2">
+          {saving ? (
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
           保存
         </Button>
       </form>
@@ -132,8 +163,8 @@ function SettingsSkeleton() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div className="space-y-2"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-48" /></div>
-      <Card><CardHeader><Skeleton className="h-4 w-24" /></CardHeader><CardContent className="space-y-4">{Array.from({length:3}).map((_,i)=>(<Skeleton key={i} className="h-10 w-full" />))}</CardContent></Card>
-      <Card><CardHeader><Skeleton className="h-4 w-24" /></CardHeader><CardContent className="space-y-4">{Array.from({length:2}).map((_,i)=>(<Skeleton key={i} className="h-10 w-full" />))}</CardContent></Card>
+      <Card><CardHeader><Skeleton className="h-4 w-24" /></CardHeader><CardContent className="space-y-4">{Array.from({ length: 3 }).map((_, i) => (<Skeleton key={i} className="h-10 w-full" />))}</CardContent></Card>
+      <Card><CardHeader><Skeleton className="h-4 w-24" /></CardHeader><CardContent className="space-y-4">{Array.from({ length: 2 }).map((_, i) => (<Skeleton key={i} className="h-10 w-full" />))}</CardContent></Card>
     </div>
   );
 }
